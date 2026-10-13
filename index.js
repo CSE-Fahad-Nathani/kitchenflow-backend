@@ -11,6 +11,7 @@ import monthlyTiffinRoutes from "./routes/monthlyTiffinRoutes.js";
 import datewiseBillRoutes from "./routes/datewiseBillRoutes.js";
 import calendarBillRoutes from "./routes/calendarBillRoutes.js";
 import customerCreditRoutes from "./routes/customerCreditRoutes.js";
+import deliveryRouteRoutes from "./routes/deliveryRouteRoutes.js";
 
 
 
@@ -29,6 +30,7 @@ app.use("/api/monthly-tiffin", monthlyTiffinRoutes);
 app.use("/api/datewise-bills", datewiseBillRoutes);
 app.use("/api/calendar-bills", calendarBillRoutes);
 app.use("/api/customer-credits", customerCreditRoutes);
+app.use("/api/delivery-route", deliveryRouteRoutes);
 
 app.get("/", (req, res) => {
   res.json({
