@@ -2,8 +2,12 @@ import {
   addOrder,
   getOrders,
   getTodaysOrders,
+  getOpenPartialOrders,
   getOrderById,
   markOrderPaid,
+  recordPartialPayment,
+  getOpenPartialPaymentsForCustomer,
+  clearPartialPaymentsForCustomer,
   deleteOrder,
   updateOrder,
   increaseReminderCount,
@@ -77,6 +81,24 @@ export const fetchOrders = async (req, res) => {
     } catch (error) {
       console.error(error);
   
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const fetchPartialOrders = async (req, res) => {
+    try {
+      const orders = await getOpenPartialOrders();
+
+      res.json({
+        success: true,
+        data: orders,
+      });
+    } catch (error) {
+      console.error(error);
+
       res.status(500).json({
         success: false,
         message: error.message,
@@ -220,6 +242,95 @@ export const fetchOrders = async (req, res) => {
     } catch (error) {
       console.error(error);
   
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const recordOrderPartialPayment = async (req, res) => {
+    try {
+      const { order_id, amount } = req.body;
+
+      if (!order_id) {
+        return res.status(400).json({
+          success: false,
+          message: "order_id is required",
+        });
+      }
+
+      if (!(Number(amount) > 0)) {
+        return res.status(400).json({
+          success: false,
+          message: "amount must be greater than 0",
+        });
+      }
+
+      const order = await recordPartialPayment(order_id, amount);
+
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: order.is_paid
+          ? "Order marked as fully paid."
+          : "Partial payment recorded.",
+        data: order,
+      });
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const fetchCustomerPartialBalance = async (req, res) => {
+    try {
+      const { customer_id, customer_name } = req.query;
+      const data = await getOpenPartialPaymentsForCustomer({
+        customer_id,
+        customer_name,
+      });
+
+      res.json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const clearCustomerPartialBalance = async (req, res) => {
+    try {
+      const { customer_id, customer_name } = req.body;
+      const data = await clearPartialPaymentsForCustomer({
+        customer_id,
+        customer_name,
+      });
+
+      res.json({
+        success: true,
+        message: "Pending partial balance marked as settled.",
+        data,
+      });
+    } catch (error) {
+      console.error(error);
+
       res.status(500).json({
         success: false,
         message: error.message,

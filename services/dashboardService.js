@@ -202,14 +202,33 @@ export const getDashboardStatistics = async () => {
       ) AS pending_orders,
 
       COALESCE(
-        SUM(total_amount) FILTER (
+        SUM(GREATEST(total_amount - COALESCE(paid_amount, 0), 0)) FILTER (
           WHERE
             is_paid = FALSE
             AND DATE(delivery_datetime) = CURRENT_DATE
             AND is_deleted = FALSE
         ),
         0
-      ) AS pending_amount
+      ) AS pending_amount,
+
+      COUNT(*) FILTER (
+        WHERE
+          is_paid = FALSE
+          AND COALESCE(paid_amount, 0) > 0
+          AND total_amount > COALESCE(paid_amount, 0)
+          AND is_deleted = FALSE
+      )::int AS open_partial_count,
+
+      COALESCE(
+        SUM(total_amount - COALESCE(paid_amount, 0)) FILTER (
+          WHERE
+            is_paid = FALSE
+            AND COALESCE(paid_amount, 0) > 0
+            AND total_amount > COALESCE(paid_amount, 0)
+            AND is_deleted = FALSE
+        ),
+        0
+      ) AS open_partial_total
 
     FROM orders;
   `;
