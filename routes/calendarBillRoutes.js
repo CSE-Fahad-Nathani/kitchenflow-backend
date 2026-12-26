@@ -1,6 +1,7 @@
 import express from "express";
 import {
   createCalendarBillHandler,
+  updateCalendarBillHandler,
   fetchCalendarBills,
   fetchCalendarBillById,
   removeCalendarBill,
@@ -11,6 +12,8 @@ import {
 const router = express.Router();
 
 router.post("/create", createCalendarBillHandler);
+
+router.put("/update", updateCalendarBillHandler);
 
 router.get("/", fetchCalendarBills);
 

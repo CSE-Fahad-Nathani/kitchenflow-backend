@@ -1,6 +1,7 @@
 import express from "express";
 import {
   createDatewiseBillHandler,
+  updateDatewiseBillHandler,
   fetchDatewiseBills,
   fetchDatewiseBillById,
   removeDatewiseBill,
@@ -11,6 +12,8 @@ import {
 const router = express.Router();
 
 router.post("/create", createDatewiseBillHandler);
+
+router.put("/update", updateDatewiseBillHandler);
 
 router.get("/", fetchDatewiseBills);
 

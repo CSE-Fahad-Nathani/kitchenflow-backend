@@ -95,6 +95,118 @@ export const createDatewiseBill = async (billData) => {
     }
   };
 
+  export const updateDatewiseBill = async (billData) => {
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const {
+        bill_id,
+        customer_id,
+        customer_name,
+        customer_mobile,
+        discount,
+        total_amount,
+        days,
+      } = billData;
+
+      const existing = await client.query(
+        `
+        SELECT bill_id
+        FROM datewise_bills
+        WHERE bill_id = $1 AND is_deleted = FALSE
+        `,
+        [bill_id]
+      );
+
+      if (!existing.rows[0]) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+
+      await client.query(
+        `
+        UPDATE datewise_bills
+        SET
+          customer_id = $1,
+          customer_name = $2,
+          customer_mobile = $3,
+          discount = $4,
+          total_amount = $5,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE bill_id = $6
+        `,
+        [
+          customer_id || null,
+          customer_name,
+          customer_mobile || "",
+          discount || 0,
+          total_amount,
+          bill_id,
+        ]
+      );
+
+      await client.query(
+        `DELETE FROM datewise_bill_days WHERE bill_id = $1`,
+        [bill_id]
+      );
+
+      const dayQuery = `
+            INSERT INTO datewise_bill_days (
+                bill_id,
+                bill_date,
+                delivery_charge,
+                note
+            )
+            VALUES ($1,$2,$3,$4)
+            RETURNING day_id;
+            `;
+
+      const itemQuery = `
+            INSERT INTO datewise_bill_items (
+                day_id,
+                dish_name,
+                variant_name,
+                quantity,
+                price,
+                note
+            )
+            VALUES ($1,$2,$3,$4,$5,$6);
+            `;
+
+      for (const day of days || []) {
+        const dayResult = await client.query(dayQuery, [
+          bill_id,
+          day.bill_date,
+          day.delivery_charge || 0,
+          day.note || "",
+        ]);
+
+        const day_id = dayResult.rows[0].day_id;
+
+        for (const item of day.items || []) {
+          await client.query(itemQuery, [
+            day_id,
+            item.dish_name,
+            item.variant_name || "",
+            item.quantity,
+            item.price,
+            item.note || "",
+          ]);
+        }
+      }
+
+      await client.query("COMMIT");
+      return { bill_id };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+
   export const getDatewiseBills = async (search = "") => {
     const query = `
       SELECT

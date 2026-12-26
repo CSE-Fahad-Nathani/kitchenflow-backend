@@ -1,5 +1,6 @@
 import {
     createMonthlyTiffinBill,
+    updateMonthlyTiffinBill,
     getMonthlyTiffinBills,
     getMonthlyTiffinBillById,
     deleteMonthlyTiffinBill,
@@ -43,6 +44,63 @@ import {
       res.status(201).json({
         success: true,
         message: "Monthly Tiffin Bill created successfully.",
+        data: bill,
+      });
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const updateMonthlyTiffinBillHandler = async (req, res) => {
+    try {
+      const { bill_id, from_date, to_date, customer_name, dishes } = req.body;
+
+      if (!bill_id) {
+        return res.status(400).json({
+          success: false,
+          message: "bill_id is required",
+        });
+      }
+
+      if (
+        !from_date ||
+        !to_date ||
+        !customer_name ||
+        !Array.isArray(dishes) ||
+        dishes.length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing required fields",
+        });
+      }
+
+      for (const dish of dishes) {
+        if (!dish?.dish_name?.trim() || dish.rate_per_day == null) {
+          return res.status(400).json({
+            success: false,
+            message: "Each dish needs a name and rate/day",
+          });
+        }
+      }
+
+      const bill = await updateMonthlyTiffinBill(req.body);
+
+      if (!bill) {
+        return res.status(404).json({
+          success: false,
+          message: "Bill not found",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Monthly Tiffin Bill updated successfully.",
         data: bill,
       });
     } catch (error) {

@@ -1,5 +1,6 @@
 import {
     createDatewiseBill,
+    updateDatewiseBill,
     getDatewiseBills,
     getDatewiseBillById,
     deleteDatewiseBill,
@@ -39,6 +40,53 @@ import {
     } catch (error) {
       console.error(error);
   
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  };
+
+  export const updateDatewiseBillHandler = async (req, res) => {
+    try {
+      const { bill_id, customer_name, total_amount, days } = req.body;
+
+      if (!bill_id) {
+        return res.status(400).json({
+          success: false,
+          message: "bill_id is required",
+        });
+      }
+
+      if (
+        !customer_name ||
+        !total_amount ||
+        !Array.isArray(days) ||
+        days.length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing required fields",
+        });
+      }
+
+      const bill = await updateDatewiseBill(req.body);
+
+      if (!bill) {
+        return res.status(404).json({
+          success: false,
+          message: "Bill not found",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Date-wise Bill updated successfully.",
+        data: bill,
+      });
+    } catch (error) {
+      console.error(error);
+
       res.status(500).json({
         success: false,
         message: error.message,

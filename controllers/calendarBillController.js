@@ -1,5 +1,6 @@
 import {
   createCalendarBill,
+  updateCalendarBill,
   getCalendarBills,
   getCalendarBillById,
   deleteCalendarBill,
@@ -42,6 +43,66 @@ export const createCalendarBillHandler = async (req, res) => {
     res.status(201).json({
       success: true,
       message: "Calendar Bill created successfully.",
+      data: bill,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const updateCalendarBillHandler = async (req, res) => {
+  try {
+    const { bill_id, customer_name, total_amount, dishes } = req.body;
+
+    if (!bill_id) {
+      return res.status(400).json({
+        success: false,
+        message: "bill_id is required",
+      });
+    }
+
+    if (
+      !customer_name ||
+      total_amount == null ||
+      !Array.isArray(dishes) ||
+      dishes.length === 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields",
+      });
+    }
+
+    for (const dish of dishes) {
+      if (
+        !dish?.dish_name?.trim() ||
+        dish.rate_per_day == null ||
+        !Array.isArray(dish.dates) ||
+        dish.dates.length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Each dish needs a name, rate/day, and at least one date",
+        });
+      }
+    }
+
+    const bill = await updateCalendarBill(req.body);
+
+    if (!bill) {
+      return res.status(404).json({
+        success: false,
+        message: "Bill not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Calendar Bill updated successfully.",
       data: bill,
     });
   } catch (error) {

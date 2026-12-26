@@ -8,7 +8,7 @@ import {
   summarizeCalendarForMonth,
 } from "./dashboardRevenueHelpers.js";
 
-const fetchRevenueSourceData = async (rangeStart, rangeEnd) => {
+export const fetchRevenueSourceData = async (rangeStart, rangeEnd) => {
   const ordersQuery = `
     SELECT
       delivery_datetime,

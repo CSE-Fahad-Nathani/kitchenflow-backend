@@ -88,6 +88,115 @@ export const createCalendarBill = async (billData) => {
   }
 };
 
+export const updateCalendarBill = async (billData) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const {
+      bill_id,
+      customer_id,
+      customer_name,
+      customer_mobile,
+      show_dates,
+      discount,
+      total_amount,
+      dishes,
+    } = billData;
+
+    const existing = await client.query(
+      `
+      SELECT bill_id
+      FROM calendar_bills
+      WHERE bill_id = $1 AND is_deleted = FALSE
+      `,
+      [bill_id]
+    );
+
+    if (!existing.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    await client.query(
+      `
+      UPDATE calendar_bills
+      SET
+        customer_id = $1,
+        customer_name = $2,
+        customer_mobile = $3,
+        show_dates = $4,
+        discount = $5,
+        total_amount = $6,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE bill_id = $7
+      `,
+      [
+        customer_id || null,
+        customer_name,
+        customer_mobile || "",
+        Boolean(show_dates),
+        Number(discount) || 0,
+        total_amount,
+        bill_id,
+      ]
+    );
+
+    await client.query(
+      `DELETE FROM calendar_bill_dishes WHERE bill_id = $1`,
+      [bill_id]
+    );
+
+    const dishQuery = `
+      INSERT INTO calendar_bill_dishes (
+        bill_id,
+        dish_name,
+        rate_per_day,
+        quantity,
+        delivery_charge_per_day
+      )
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING dish_entry_id;
+    `;
+
+    const dateQuery = `
+      INSERT INTO calendar_bill_dish_dates (
+        dish_entry_id,
+        service_date
+      )
+      VALUES ($1, $2);
+    `;
+
+    for (const dish of dishes || []) {
+      const dishResult = await client.query(dishQuery, [
+        bill_id,
+        dish.dish_name,
+        dish.rate_per_day,
+        dish.quantity ?? 1,
+        dish.delivery_charge_per_day || 0,
+      ]);
+
+      const dish_entry_id = dishResult.rows[0].dish_entry_id;
+      const dates = [
+        ...new Set((dish.dates || []).map((d) => String(d).slice(0, 10))),
+      ];
+
+      for (const service_date of dates) {
+        await client.query(dateQuery, [dish_entry_id, service_date]);
+      }
+    }
+
+    await client.query("COMMIT");
+    return { bill_id };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const getCalendarBills = async (search = "") => {
   const query = `
     SELECT

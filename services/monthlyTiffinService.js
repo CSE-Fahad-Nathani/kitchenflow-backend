@@ -112,6 +112,141 @@ export const createMonthlyTiffinBill = async (billData) => {
   }
 };
 
+export const updateMonthlyTiffinBill = async (billData) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const {
+      bill_id,
+      customer_id,
+      customer_name,
+      customer_mobile,
+      from_date,
+      to_date,
+      discount,
+      total_amount,
+      dishes,
+      excluded_dates,
+    } = billData;
+
+    const existing = await client.query(
+      `
+      SELECT bill_id
+      FROM monthly_tiffin_bills
+      WHERE bill_id = $1 AND is_deleted = FALSE
+      `,
+      [bill_id]
+    );
+
+    if (!existing.rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    const dishesList = Array.isArray(dishes) ? dishes : [];
+    const first = dishesList[0] || {};
+
+    await client.query(
+      `
+      UPDATE monthly_tiffin_bills
+      SET
+        customer_id = $1,
+        customer_name = $2,
+        customer_mobile = $3,
+        from_date = $4,
+        to_date = $5,
+        dish_name = $6,
+        variant_name = $7,
+        quantity = $8,
+        rate_per_day = $9,
+        delivery_charge = $10,
+        discount = $11,
+        total_amount = $12,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE bill_id = $13
+      `,
+      [
+        customer_id || null,
+        customer_name,
+        customer_mobile || "",
+        from_date,
+        to_date,
+        first.dish_name || null,
+        first.variant_name || "",
+        first.quantity ?? 1,
+        first.rate_per_day ?? null,
+        first.delivery_charge_per_day ?? 0,
+        discount || 0,
+        total_amount,
+        bill_id,
+      ]
+    );
+
+    await client.query(
+      `DELETE FROM monthly_tiffin_bill_dishes WHERE bill_id = $1`,
+      [bill_id]
+    );
+    await client.query(
+      `DELETE FROM monthly_tiffin_excluded_dates WHERE bill_id = $1`,
+      [bill_id]
+    );
+
+    const dishQuery = `
+      INSERT INTO monthly_tiffin_bill_dishes (
+        bill_id,
+        dish_name,
+        variant_name,
+        rate_per_day,
+        quantity,
+        delivery_charge_per_day
+      )
+      VALUES ($1,$2,$3,$4,$5,$6);
+    `;
+
+    for (const dish of dishesList) {
+      await client.query(dishQuery, [
+        bill_id,
+        dish.dish_name,
+        dish.variant_name || "",
+        dish.rate_per_day,
+        dish.quantity ?? 1,
+        dish.delivery_charge_per_day || 0,
+      ]);
+    }
+
+    const excludedQuery = `
+      INSERT INTO monthly_tiffin_excluded_dates (
+        bill_id,
+        excluded_date,
+        reason
+      )
+      VALUES ($1, $2, $3);
+    `;
+
+    const excludedList = excluded_dates || [];
+    for (const excluded of excludedList) {
+      const date =
+        typeof excluded === "string" ? excluded : excluded?.excluded_date;
+      if (!date) continue;
+      await client.query(excludedQuery, [
+        bill_id,
+        String(date).slice(0, 10),
+        (typeof excluded === "object" && excluded?.reason) || "",
+      ]);
+    }
+
+    await client.query("COMMIT");
+    return { bill_id };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const getMonthlyTiffinBills = async (search = "") => {
   const query = `
     SELECT

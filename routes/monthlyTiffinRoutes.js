@@ -1,6 +1,7 @@
 import express from "express";
 import {
   createMonthlyTiffinBillHandler,
+  updateMonthlyTiffinBillHandler,
   fetchMonthlyTiffinBills,
   fetchMonthlyTiffinBillById,
   removeMonthlyTiffinBill,
@@ -11,6 +12,8 @@ import {
 const router = express.Router();
 
 router.post("/create", createMonthlyTiffinBillHandler);
+
+router.put("/update", updateMonthlyTiffinBillHandler);
 
 router.get("/", fetchMonthlyTiffinBills);
 
